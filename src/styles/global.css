@@ -1,0 +1,89 @@
+:root {
+  font-family: Arial, Helvetica, sans-serif;
+  color: #17202a;
+  background: #f7f8fa;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --blue: #245fce;
+  --green: #16845b;
+  --border: #dce1e8;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 4px solid #f2b544; outline-offset: 3px; }
+#root { min-height: 100vh; }
+.home-screen { width: min(760px, 100%); min-height: 100vh; margin: auto; padding: 48px 28px 32px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.brand-mark { width: 76px; height: 76px; border-radius: 24px; display: grid; place-items: center; background: #e6eefc; color: var(--blue); font-size: 2.8rem; font-weight: 700; }
+.home-screen h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); margin: 20px 0 4px; }
+.screen-subtitle { color: #596574; font-size: 1.25rem; margin: 8px 0 28px; text-align: center; }
+.home-actions { width: 100%; display: grid; gap: 18px; margin: 20px 0; }
+.app-button { border: 0; border-radius: 18px; min-height: 76px; padding: 18px 24px; display: inline-flex; align-items: center; justify-content: center; gap: 16px; font-size: 1.5rem; font-weight: 700; transition: filter .15s ease, transform .15s ease; }
+.app-button:hover { filter: brightness(.96); }
+.app-button:active { transform: scale(.99); }
+.app-button:disabled { opacity: .45; cursor: not-allowed; }
+.app-button--primary { color: white; background: var(--blue); }
+.app-button--secondary { color: white; background: var(--green); }
+.app-button--neutral { color: #263445; background: #e8ecf2; }
+.app-button--danger { color: white; background: #b83232; }
+.home-action { min-height: 116px; width: 100%; font-size: clamp(1.7rem, 4vw, 2.3rem); }
+.home-action svg { width: 38px; height: 38px; }
+.settings-link { margin-top: 24px; padding: 14px 20px; border: 0; background: transparent; color: #4d5968; display: flex; gap: 10px; align-items: center; font-size: 1.1rem; }
+.app-screen { width: min(1100px, 100%); margin: auto; min-height: 100vh; padding: 20px clamp(14px, 3vw, 32px) 30px; display: flex; flex-direction: column; }
+.page-header { min-height: 64px; display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 12px; }
+.page-header h1 { margin: 0; text-align: center; font-size: clamp(1.5rem, 4vw, 2rem); }
+.icon-button { width: 52px; height: 52px; border: 1px solid var(--border); background: white; border-radius: 14px; display: grid; place-items: center; }
+.icon-button svg { width: 25px; height: 25px; }
+.header-spacer { width: 52px; }
+.composer { margin: 20px 0 12px; }
+.field-label { margin: 0 0 8px; color: #566273; font-weight: 700; }
+.message-preview { min-height: 100px; padding: 18px; border: 2px solid #cbd4e0; border-radius: 16px; background: white; font-size: clamp(1.35rem, 3vw, 1.8rem); overflow-wrap: anywhere; }
+.message-preview:empty::before { color: #8a94a3; }
+.suggestions { min-height: 48px; display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 14px; }
+.suggestions button { border: 1px solid #b9c9e5; background: #eaf1fd; color: #194c9e; border-radius: 12px; padding: 10px 18px; font-size: 1.15rem; font-weight: 700; }
+.keyboard-area { margin-top: auto; }
+.keyboard { display: grid; gap: 10px; }
+.keyboard-row { display: flex; justify-content: center; gap: clamp(4px, 1vw, 10px); }
+.key { flex: 1; min-width: 0; min-height: clamp(54px, 9vh, 76px); border: 1px solid #cbd3de; border-radius: 12px; background: white; color: #17202a; font-size: clamp(1.2rem, 3vw, 1.8rem); font-weight: 700; box-shadow: 0 2px 0 #d7dce4; }
+.key:active { background: #e8eef9; }
+.keyboard-row--actions .key { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.key--utility { max-width: 90px; }
+.key--space { flex: 2; }
+.key--finish { flex: 1.5; color: white; background: var(--green); border-color: var(--green); }
+.key--finish svg, .key--space svg { width: 22px; height: 22px; }
+.screen-footer { display: flex; justify-content: flex-end; margin-top: 16px; }
+.screen-footer .app-button { min-height: 50px; font-size: 1rem; }
+.phrase-category { margin: 18px 0; }
+.phrase-category h2, .settings-section h2 { font-size: 1.35rem; margin: 0 0 12px; }
+.phrase-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.phrase-card { min-height: 100px; border: 2px solid #cbd4e0; border-radius: 16px; background: white; padding: 18px; font-size: 1.45rem; font-weight: 700; color: #1d2938; }
+.phrase-card:active { background: #e8f4ee; border-color: var(--green); }
+.settings-screen { gap: 16px; }
+.helper-text { text-align: center; color: #5c6877; margin: 0; }
+.settings-section { background: white; border: 1px solid var(--border); border-radius: 16px; padding: 20px; display: grid; gap: 14px; }
+.settings-section label { display: grid; gap: 7px; font-weight: 700; color: #344153; }
+.settings-section input:not([type="range"]), .settings-section select { width: 100%; min-height: 50px; border: 1px solid #cbd3de; border-radius: 10px; padding: 10px 12px; background: white; color: #17202a; }
+.settings-section input[type="range"] { width: 100%; accent-color: var(--blue); }
+.phrase-admin-list { display: grid; gap: 8px; }
+.phrase-admin-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid #edf0f4; padding-top: 10px; }
+.phrase-admin-item span { display: grid; gap: 3px; }
+.phrase-admin-item small { color: #667386; }
+.phrase-admin-item button { border: 0; background: #fff0f0; color: #a12b2b; border-radius: 8px; padding: 9px 12px; }
+.font-extra-large .key, .font-extra-large .phrase-card { font-size: 2rem; }
+.font-extra-large .message-preview { font-size: 2rem; }
+@media (max-width: 560px) {
+  .home-screen { padding: 28px 18px; }
+  .app-screen { padding-inline: 10px; }
+  .keyboard { gap: 7px; }
+  .keyboard-row { gap: 4px; }
+  .key { min-height: 56px; border-radius: 9px; }
+  .key--utility { max-width: 54px; }
+  .key--finish { flex: 1.35; font-size: 1rem; }
+  .keyboard-row--actions .key { gap: 4px; }
+  .settings-section { padding: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
