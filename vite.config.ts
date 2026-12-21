@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  base: process.env.GITHUB_ACTIONS ? '/voz-dos-olhos/' : '/',
+  base: process.env.GITHUB_ACTIONS ? '/Voz-dos-Olhos/' : '/',
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
