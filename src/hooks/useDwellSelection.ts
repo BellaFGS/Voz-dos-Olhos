@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 /**
- * Seleção por permanência: nesta versão, o foco pode ser simulado
- * com mouse/teclado. O rastreador ocular real será conectado depois.
+ * Hook genérico de seleção por permanência. O teclado também possui uma
+ * implementação integrada ao fluxo de coordenadas do rastreador ocular.
  */
 export function useDwellSelection(durationMs: number, onSelect: () => void) {
   const [progress, setProgress] = useState(0);

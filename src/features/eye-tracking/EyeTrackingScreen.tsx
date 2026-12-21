@@ -6,8 +6,9 @@ import { MediaPipeGazeProvider, type EyeFeatures, fitCalibration, projectGaze, s
 
 type Sample = { eye: EyeFeatures; target: { x: number; y: number } };
 const TARGETS = [
-  { x: 0.12, y: 0.14 }, { x: 0.88, y: 0.14 }, { x: 0.5, y: 0.5 },
-  { x: 0.12, y: 0.86 }, { x: 0.88, y: 0.86 },
+  { x: 0.10, y: 0.10 }, { x: 0.50, y: 0.10 }, { x: 0.90, y: 0.10 },
+  { x: 0.10, y: 0.50 }, { x: 0.50, y: 0.50 }, { x: 0.90, y: 0.50 },
+  { x: 0.10, y: 0.90 }, { x: 0.50, y: 0.90 }, { x: 0.90, y: 0.90 },
 ];
 
 interface Props { onBack: () => void }
@@ -15,6 +16,7 @@ interface Props { onBack: () => void }
 export function EyeTrackingScreen({ onBack }: Props) {
   const provider = useRef(new MediaPipeGazeProvider());
   const latest = useRef<EyeFeatures | null>(null);
+  const featureHistory = useRef<EyeFeatures[]>([]);
   const [cameraOn, setCameraOn] = useState(false);
   const [status, setStatus] = useState('A câmera ainda não foi iniciada.');
   const [error, setError] = useState('');
@@ -35,6 +37,8 @@ export function EyeTrackingScreen({ onBack }: Props) {
       if (!videoRef.current) throw new Error('Não foi possível preparar a pré-visualização da câmera.');
       await provider.current.start((point) => {
         latest.current = { x: point.x, y: point.y };
+        featureHistory.current.push(latest.current);
+        if (featureHistory.current.length > 45) featureHistory.current.shift();
         if (calibrationRef.current) {
           const projected = projectGaze(latest.current, calibrationRef.current);
           setPosition({ x: projected.x * 100, y: projected.y * 100 });
@@ -63,23 +67,35 @@ export function EyeTrackingScreen({ onBack }: Props) {
 
   const beginCalibration = () => {
     setSamples([]);
+    featureHistory.current = [];
     setTargetIndex(0);
     setCalibration(null);
     calibrationRef.current = null;
     setCalibrating(true);
-    setStatus('Olhe para o ponto destacado e pressione Registrar ponto.');
+    setStatus('Olhe para o alvo destacado, aguarde a leitura estabilizar e capture o ponto.');
   };
 
   const recordTarget = () => {
-    if (!latest.current) {
-      setError('Ainda não detectei seus olhos. Ajuste a posição e tente novamente.');
+    const recent = featureHistory.current.slice(-24);
+    if (recent.length < 8) {
+      setError('Ainda não há amostras suficientes. Mantenha o rosto visível e aguarde a detecção estabilizar.');
       return;
     }
-    const next = [...samples, { eye: latest.current, target: TARGETS[targetIndex] }];
+    const median = (values: number[]) => {
+      const sorted = [...values].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)];
+    };
+    // A mediana das últimas leituras reduz o efeito de piscadas e picos isolados.
+    const stableEye = {
+      x: median(recent.map((item) => item.x)),
+      y: median(recent.map((item) => item.y)),
+    };
+    const next = [...samples, { eye: stableEye, target: TARGETS[targetIndex] }];
     setSamples(next);
     if (targetIndex < TARGETS.length - 1) {
       setTargetIndex(targetIndex + 1);
-      setStatus(`Ponto ${next.length} registrado. Olhe para o próximo ponto.`);
+      featureHistory.current = [];
+      setStatus(`Ponto ${next.length} registrado. Olhe para o próximo alvo e aguarde a leitura estabilizar.`);
       return;
     }
     try {
@@ -117,13 +133,13 @@ export function EyeTrackingScreen({ onBack }: Props) {
       {cameraOn && (
         <section className="eye-calibration">
           <h2>{calibrating ? `Calibração ${targetIndex + 1} de ${TARGETS.length}` : calibration ? 'Teste de posição estimada' : 'Preparar calibração'}</h2>
-          <p>{calibrating ? 'Mantenha a cabeça confortável, olhe para o círculo e registre o ponto.' : 'Mantenha o rosto centralizado, com iluminação uniforme e a câmera na altura dos olhos.'}</p>
+          <p>{calibrating ? 'Olhe para o círculo sem forçar a cabeça. Aguarde cerca de um segundo para acumular leituras e então registre o ponto.' : 'Mantenha o rosto centralizado, com iluminação uniforme e a câmera na altura dos olhos.'}</p>
           <div className="calibration-board">
             {calibrating && <span className="calibration-target" style={{ left: `${TARGETS[targetIndex].x * 100}%`, top: `${TARGETS[targetIndex].y * 100}%` }} />}
             {calibration && <span className="gaze-cursor" style={{ left: `${position.x}%`, top: `${position.y}%` }} />}
             {!calibrating && !calibration && <span className="board-hint">A área de teste aparecerá após a calibração.</span>}
           </div>
-          {calibrating && <AppButton onClick={recordTarget} disabled={!cameraOn}>Registrar ponto ({samples.length}/{TARGETS.length})</AppButton>}
+          {calibrating && <AppButton onClick={recordTarget} disabled={!cameraOn}>Capturar ponto ({samples.length}/{TARGETS.length})</AppButton>}
           {calibration && <div className="calibration-complete"><CheckCircle2 /> Calibração concluída <button onClick={beginCalibration}><RotateCcw size={16} /> Refazer</button></div>}
         </section>
       )}
@@ -135,7 +151,7 @@ export function EyeTrackingScreen({ onBack }: Props) {
           <li>Inicie a câmera e permita o acesso quando o navegador perguntar.</li>
           <li>Faça a calibração olhando para cada círculo e pressionando o botão de registro.</li>
         </ol>
-        <p><strong>Importante:</strong> esta etapa estima a direção do olhar. A calibração salva será utilizada no teclado. A estimativa continua experimental e não substitui um dispositivo dedicado de rastreamento ocular.</p>
+        <p><strong>Importante:</strong> a calibração agora usa nove alvos e a mediana de várias leituras por alvo para reduzir ruído. Ela ainda estima a direção do olhar e não equivale a um rastreador ocular dedicado. A calibração salva será utilizada no teclado. A estimativa continua experimental e não substitui um dispositivo dedicado de rastreamento ocular.</p>
       </section>
 
     </main>
