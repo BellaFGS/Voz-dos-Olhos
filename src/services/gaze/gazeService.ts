@@ -4,6 +4,7 @@ export interface GazePoint {
   x: number;
   y: number;
   confidence: number;
+  blink: boolean;
 }
 
 export interface GazeProvider {
@@ -14,6 +15,7 @@ export interface GazeProvider {
 export interface EyeFeatures {
   x: number;
   y: number;
+  blink?: boolean;
 }
 
 const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
@@ -66,7 +68,7 @@ export class MediaPipeGazeProvider implements GazeProvider {
         const landmarks = result.faceLandmarks[0];
         if (landmarks) {
           const features = extractEyeFeatures(landmarks);
-          if (features) onPoint({ x: features.x, y: features.y, confidence: 1 });
+          if (features) onPoint({ x: features.x, y: features.y, confidence: 1, blink: features.blink });
         }
       }
       this.frameId = requestAnimationFrame(detect);
@@ -90,7 +92,8 @@ export function extractEyeFeatures(points: Array<{ x: number; y: number }>): Eye
   const get = (index: number) => points[index];
   const leftOuter = get(33), leftInner = get(133), leftIris = get(468);
   const rightOuter = get(362), rightInner = get(263), rightIris = get(473);
-  if (!leftOuter || !leftInner || !leftIris || !rightOuter || !rightInner || !rightIris) return null;
+  if (!leftOuter || !leftInner || !leftIris || !rightOuter || !rightInner || !rightIris
+    || !get(159) || !get(145) || !get(386) || !get(374)) return null;
 
   const leftWidth = Math.abs(leftInner.x - leftOuter.x);
   const rightWidth = Math.abs(rightInner.x - rightOuter.x);
@@ -100,7 +103,14 @@ export function extractEyeFeatures(points: Array<{ x: number; y: number }>): Eye
   const rightX = (rightIris.x - Math.min(rightOuter.x, rightInner.x)) / rightWidth;
   const leftY = (leftIris.y - (leftOuter.y + leftInner.y) / 2) / leftWidth;
   const rightY = (rightIris.y - (rightOuter.y + rightInner.y) / 2) / rightWidth;
-  return { x: (leftX + rightX) / 2, y: (leftY + rightY) / 2 };
+
+  // Distância entre as pálpebras, normalizada pela largura do olho.
+  // O limiar é intencionalmente conservador e pode precisar de ajuste por pessoa/câmera.
+  const leftOpen = Math.abs(get(159).y - get(145).y) / leftWidth;
+  const rightOpen = Math.abs(get(386).y - get(374).y) / rightWidth;
+  const blink = (leftOpen + rightOpen) / 2 < 0.115;
+
+  return { x: (leftX + rightX) / 2, y: (leftY + rightY) / 2, blink };
 }
 
 export function fitCalibration(samples: Array<{ eye: EyeFeatures; target: { x: number; y: number } }>) {
@@ -143,7 +153,7 @@ export interface GazeCalibration {
   y: number[];
 }
 
-const CALIBRATION_STORAGE_KEY = 'voz-dos-olhos:gaze-calibration:v2';
+const CALIBRATION_STORAGE_KEY = 'voz-dos-olhos:gaze-calibration:v3';
 
 export function saveGazeCalibration(calibration: GazeCalibration): void {
   localStorage.setItem(CALIBRATION_STORAGE_KEY, JSON.stringify(calibration));
