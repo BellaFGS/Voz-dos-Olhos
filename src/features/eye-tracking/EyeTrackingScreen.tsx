@@ -5,10 +5,11 @@ import { AppButton } from '../../components/AppButton';
 import { MediaPipeGazeProvider, type EyeFeatures, fitCalibration, projectGaze, saveGazeCalibration } from '../../services/gaze/gazeService';
 
 type Sample = { eye: EyeFeatures; target: { x: number; y: number } };
+// Os alvos são relativos à área física ocupada pelo teclado, não à tela inteira.
 const TARGETS = [
-  { x: 0.10, y: 0.10 }, { x: 0.50, y: 0.10 }, { x: 0.90, y: 0.10 },
-  { x: 0.10, y: 0.50 }, { x: 0.50, y: 0.50 }, { x: 0.90, y: 0.50 },
-  { x: 0.10, y: 0.90 }, { x: 0.50, y: 0.90 }, { x: 0.90, y: 0.90 },
+  { x: 0.08, y: 0.10 }, { x: 0.50, y: 0.10 }, { x: 0.92, y: 0.10 },
+  { x: 0.08, y: 0.50 }, { x: 0.50, y: 0.50 }, { x: 0.92, y: 0.50 },
+  { x: 0.08, y: 0.90 }, { x: 0.50, y: 0.90 }, { x: 0.92, y: 0.90 },
 ];
 
 interface Props { onBack: () => void }
@@ -132,12 +133,12 @@ export function EyeTrackingScreen({ onBack }: Props) {
       <div className={`eye-video-wrap ${cameraOn ? 'is-visible' : 'is-hidden'}`}><video ref={videoRef} className="eye-video" autoPlay muted playsInline aria-label="Pré-visualização da câmera" /></div>
       {cameraOn && (
         <section className="eye-calibration">
-          <h2>{calibrating ? `Calibração ${targetIndex + 1} de ${TARGETS.length}` : calibration ? 'Teste de posição estimada' : 'Preparar calibração'}</h2>
-          <p>{calibrating ? 'Olhe para o círculo sem forçar a cabeça. Aguarde cerca de um segundo para acumular leituras e então registre o ponto.' : 'Mantenha o rosto centralizado, com iluminação uniforme e a câmera na altura dos olhos.'}</p>
-          <div className="calibration-board">
+          <h2>{calibrating ? `Calibração da área de digitação: ${targetIndex + 1} de ${TARGETS.length}` : calibration ? 'Teste de posição estimada na área do teclado' : 'Preparar calibração'}</h2>
+          <p>{calibrating ? 'Os alvos aparecem na região onde o teclado será exibido. Olhe para o centro do círculo, sem mover a cabeça, aguarde a leitura estabilizar e capture o ponto.' : 'Mantenha o rosto centralizado, com iluminação uniforme e a câmera na altura dos olhos. A calibração será aplicada à região do teclado, não à tela inteira.'}</p>
+          <div className={`calibration-board calibration-board--keyboard ${calibrating || calibration ? 'is-active' : ''}`}>
             {calibrating && <span className="calibration-target" style={{ left: `${TARGETS[targetIndex].x * 100}%`, top: `${TARGETS[targetIndex].y * 100}%` }} />}
             {calibration && <span className="gaze-cursor" style={{ left: `${position.x}%`, top: `${position.y}%` }} />}
-            {!calibrating && !calibration && <span className="board-hint">A área de teste aparecerá após a calibração.</span>}
+            {!calibrating && !calibration && <span className="board-hint">A região de calibração será posicionada sobre a área equivalente ao teclado.</span>}
           </div>
           {calibrating && <AppButton onClick={recordTarget} disabled={!cameraOn}>Capturar ponto ({samples.length}/{TARGETS.length})</AppButton>}
           {calibration && <div className="calibration-complete"><CheckCircle2 /> Calibração concluída <button onClick={beginCalibration}><RotateCcw size={16} /> Refazer</button></div>}
@@ -151,7 +152,7 @@ export function EyeTrackingScreen({ onBack }: Props) {
           <li>Inicie a câmera e permita o acesso quando o navegador perguntar.</li>
           <li>Faça a calibração olhando para cada círculo e pressionando o botão de registro.</li>
         </ol>
-        <p><strong>Importante:</strong> a calibração agora usa nove alvos e a mediana de várias leituras por alvo para reduzir ruído. Ela ainda estima a direção do olhar e não equivale a um rastreador ocular dedicado. A calibração salva será utilizada no teclado. A estimativa continua experimental e não substitui um dispositivo dedicado de rastreamento ocular.</p>
+        <p><strong>Importante:</strong> os nove alvos são coletados dentro de uma região com largura e altura alinhadas à área do teclado na tela de escrita. O sistema converte o olhar para coordenadas relativas a essa região. A estimativa continua experimental e não equivale a um rastreador ocular dedicado.</p>
       </section>
 
     </main>

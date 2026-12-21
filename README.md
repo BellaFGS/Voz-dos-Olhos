@@ -199,3 +199,13 @@ Defina a licença do projeto antes de distribuir ou aceitar contribuições exte
 5. A tecla **Finalizar** reproduz a mensagem com a síntese de voz configurada.
 
 O mapeamento usa a calibração salva e projeta a estimativa sobre a área do teclado. A seleção por permanência respeita o tempo configurado em Preferências de comunicação. A webcam continua sendo uma estimativa experimental, não um rastreador ocular clínico.
+
+
+### Calibração da área de digitação
+
+A calibração ocular usa nove alvos posicionados em uma região fixa alinhada à área ocupada pelo teclado na tela de escrita. As coordenadas estimadas são normalizadas em relação a essa região e projetadas sobre os limites reais do teclado. Isso reduz a diferença entre calibrar em uma área genérica da tela e selecionar teclas em outra região.
+
+
+### Controle ocular direcional (experimental)
+
+Na tela de escrita, o foco permanece em uma tecla. O sistema estima uma posição neutra nos primeiros instantes após ligar a câmera. Desvios do olhar para cima, baixo, esquerda ou direita movem o foco uma posição; é necessário retornar à região neutra antes de emitir outro comando. Dois piscamentos detectados dentro de uma janela curta selecionam a tecla. O limiar de direção e o limiar de fechamento das pálpebras são heurísticos e precisam ser avaliados com cada pessoa, câmera e iluminação. Piscamentos involuntários ou movimentos oculares limitados podem afetar o funcionamento. Este protótipo não substitui uma avaliação de tecnologia assistiva nem um dispositivo dedicado.

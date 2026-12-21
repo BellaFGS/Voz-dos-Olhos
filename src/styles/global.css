@@ -135,3 +135,84 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 4px s
   .gaze-toolbar .app-button { width: 100%; }
   .gaze-video-preview.is-visible { align-self: center; }
 }
+
+
+/* Calibração alinhada à área real do teclado na tela de escrita. */
+.calibration-board--keyboard {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  width: min(1036px, calc(100vw - 64px));
+  height: clamp(245px, calc(36vh + 30px), 334px);
+  min-height: 0;
+  border: 3px dashed #245fce;
+  border-radius: 14px;
+  background: rgb(238 244 255 / 94%);
+  box-shadow: 0 8px 32px rgb(23 32 42 / 18%);
+  pointer-events: none;
+}
+.calibration-board--keyboard:not(.is-active) {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  width: 100%;
+  height: 150px;
+  margin-top: 8px;
+  box-shadow: none;
+}
+.calibration-board--keyboard .calibration-target {
+  width: 34px;
+  height: 34px;
+  background: #d52b45;
+  border: 6px solid #fff;
+  box-shadow: 0 0 0 4px #d52b45, 0 2px 10px rgb(0 0 0 / 25%);
+}
+.calibration-board--keyboard .gaze-cursor {
+  width: 30px;
+  height: 30px;
+}
+.calibration-board--keyboard.is-active::before {
+  content: "ÁREA EQUIVALENTE AO TECLADO";
+  position: absolute;
+  top: -30px;
+  left: 0;
+  color: #245fce;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .06em;
+}
+@media (max-width: 560px) {
+  .calibration-board--keyboard {
+    width: calc(100vw - 20px);
+    bottom: 96px;
+    height: 245px;
+  }
+}
+
+
+/* Controle ocular direcional com foco fixo e seleção por duplo piscamento. */
+.gaze-control-status {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 2px solid #245fce;
+  border-radius: 12px;
+  background: #edf4ff;
+  color: #18345f;
+  text-align: center;
+}
+.gaze-control-status strong { font-size: 1.05rem; }
+.gaze-control-status span { font-weight: 700; }
+.gaze-control-status small { color: #52647d; line-height: 1.4; }
+.key.is-gaze-focused {
+  outline: 5px solid #d52b45;
+  outline-offset: 3px;
+  background: #fff0f1;
+  box-shadow: 0 0 0 7px rgb(213 43 69 / 16%);
+  z-index: 2;
+}
+.key--finish.is-gaze-focused { background: #116b49; color: #fff; }

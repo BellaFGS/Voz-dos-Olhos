@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, CameraOff, Crosshair } from 'lucide-react';
+import { Camera, CameraOff } from 'lucide-react';
 import { Header } from '../../components/Header';
 import { AppButton } from '../../components/AppButton';
 import { Keyboard } from './Keyboard';
 import { speak } from '../../services/speech/speechService';
-import { GazeSmoother, loadGazeCalibration, MediaPipeGazeProvider, projectGaze } from '../../services/gaze/gazeService';
+import { MediaPipeGazeProvider } from '../../services/gaze/gazeService';
 import type { AppSettings } from '../../types';
 import { getWordSuggestions, normalizeText } from '../../utils/text';
 
@@ -22,15 +22,22 @@ export function WriteScreen({ settings, onBack }: Props) {
   const [gazeError, setGazeError] = useState('');
   const [focusedTargetId, setFocusedTargetId] = useState<string | null>(null);
   const [gazeProgress, setGazeProgress] = useState(0);
-  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
+  const [controlDirection, setControlDirection] = useState('Centralizando o olhar...');
+  const [blinkHint, setBlinkHint] = useState('Dois piscamentos selecionam a tecla destacada.');
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const keyboardRef = useRef<HTMLDivElement>(null);
   const providerRef = useRef(new MediaPipeGazeProvider());
-  const smootherRef = useRef(new GazeSmoother());
-  const activeTargetElementRef = useRef<HTMLElement | null>(null);
-  const activeTargetRef = useRef<string | null>(null);
-  const targetStartedAtRef = useRef(0);
-  const activatedTargetRef = useRef<string | null>(null);
+  const neutralSamplesRef = useRef<Array<{ x: number; y: number }>>([]);
+  const neutralRef = useRef<{ x: number; y: number } | null>(null);
+  const neutralStartedAtRef = useRef(0);
+  const directionLatchedRef = useRef(false);
+  const blinkWasClosedRef = useRef(false);
+  const firstBlinkAtRef = useRef(0);
+  const lastBlinkAtRef = useRef(0);
+  const blinkCooldownRef = useRef(0);
+  const focusedElementRef = useRef<HTMLElement | null>(null);
+  const lastMoveAtRef = useRef(0);
   const latestTextRef = useRef(text);
   const suggestions = useMemo(() => getWordSuggestions(text, dictionary), [text]);
 
@@ -58,80 +65,141 @@ export function WriteScreen({ settings, onBack }: Props) {
     setGazeStatus('Detecção ocular desligada.');
     setFocusedTargetId(null);
     setGazeProgress(0);
-    setCursor(null);
-    activeTargetRef.current = null;
-    activeTargetElementRef.current = null;
-    activatedTargetRef.current = null;
-    smootherRef.current.reset();
+    setControlDirection('Controle desligado.');
+    setBlinkHint('Dois piscamentos selecionam a tecla destacada.');
+    neutralRef.current = null;
+    neutralSamplesRef.current = [];
+    directionLatchedRef.current = false;
+    blinkWasClosedRef.current = false;
+    firstBlinkAtRef.current = 0;
+    focusedElementRef.current = null;
+  };
+
+  const moveFocus = (direction: 'left' | 'right' | 'up' | 'down') => {
+    const targets = Array.from(
+      keyboardRef.current?.querySelectorAll<HTMLElement>('[data-gaze-selectable="true"]') ?? [],
+    );
+    if (!targets.length) return;
+
+    const current = focusedElementRef.current;
+    if (!current || !current.isConnected) {
+      focusedElementRef.current = targets[0];
+      setFocusedTargetId(targets[0].dataset.gazeId ?? null);
+      return;
+    }
+
+    const currentRect = current.getBoundingClientRect();
+    const cx = currentRect.left + currentRect.width / 2;
+    const cy = currentRect.top + currentRect.height / 2;
+    const candidates = targets
+      .filter((item) => item !== current)
+      .map((item) => {
+        const rect = item.getBoundingClientRect();
+        const dx = rect.left + rect.width / 2 - cx;
+        const dy = rect.top + rect.height / 2 - cy;
+        const primary = direction === 'left' ? -dx : direction === 'right' ? dx
+          : direction === 'up' ? -dy : dy;
+        const secondary = direction === 'left' || direction === 'right' ? Math.abs(dy) : Math.abs(dx);
+        return { item, primary, secondary };
+      })
+      .filter((item) => item.primary > 5)
+      .sort((a, b) => (a.secondary * 2 + a.primary * 0.15) - (b.secondary * 2 + b.primary * 0.15));
+
+    if (candidates[0]) {
+      focusedElementRef.current = candidates[0].item;
+      setFocusedTargetId(candidates[0].item.dataset.gazeId ?? null);
+    }
   };
 
   const startGaze = async () => {
     setGazeError('');
-    const calibration = loadGazeCalibration();
-    if (!calibration) {
-      setGazeError('Ainda não existe uma calibração salva. Volte à tela inicial, abra “Testar detecção ocular” e faça a calibração.');
-      return;
-    }
     if (!videoRef.current) return;
 
     try {
-      setGazeStatus('Iniciando câmera e detecção...');
-      smootherRef.current.reset();
+      setGazeStatus('Iniciando câmera e identificando sua posição neutra...');
+      neutralRef.current = null;
+      neutralSamplesRef.current = [];
+      neutralStartedAtRef.current = performance.now();
+      directionLatchedRef.current = false;
+      blinkWasClosedRef.current = false;
+      firstBlinkAtRef.current = 0;
+      focusedElementRef.current = keyboardRef.current?.querySelector<HTMLElement>('[data-gaze-selectable="true"]') ?? null;
+      setFocusedTargetId(focusedElementRef.current?.dataset.gazeId ?? null);
+      setControlDirection('Centralizando o olhar...');
       await providerRef.current.start((point) => {
-        const filtered = smootherRef.current.filter({ x: point.x, y: point.y });
-        const projected = projectGaze(filtered, calibration);
-        const keyboardBounds = keyboardRef.current?.getBoundingClientRect();
-        if (!keyboardBounds) return;
+        const now = performance.now();
 
-        // A calibração é feita em uma área retangular. O resultado é projetado
-        // sobre a região do teclado, mantendo o mapeamento consistente.
-        const screenX = keyboardBounds.left + projected.x * keyboardBounds.width;
-        const screenY = keyboardBounds.top + projected.y * keyboardBounds.height;
-        setCursor({ x: screenX, y: screenY });
-        const element = document.elementFromPoint(screenX, screenY);
-        let target = element?.closest<HTMLElement>('[data-gaze-selectable="true"]') ?? null;
-
-        // Histerese espacial: não troca de tecla por oscilações mínimas na borda.
-        const previous = activeTargetElementRef.current;
-        if (previous && previous.isConnected && target !== previous) {
-          const rect = previous.getBoundingClientRect();
-          const margin = 14;
-          const remainsNearPrevious = screenX >= rect.left - margin && screenX <= rect.right + margin
-            && screenY >= rect.top - margin && screenY <= rect.bottom + margin;
-          if (remainsNearPrevious) target = previous;
-        }
-        const targetId = target?.dataset.gazeId ?? null;
-
-        if (!target || !targetId) {
-          activeTargetRef.current = null;
-          activeTargetElementRef.current = null;
-          activatedTargetRef.current = null;
-          targetStartedAtRef.current = 0;
-          setFocusedTargetId(null);
-          setGazeProgress(0);
+        // A posição neutra é estimada automaticamente nos primeiros 1,8 s,
+        // enquanto a pessoa olha para o centro sem tentar navegar.
+        if (!neutralRef.current) {
+          neutralSamplesRef.current.push({ x: point.x, y: point.y });
+          if (now - neutralStartedAtRef.current >= 1800 && neutralSamplesRef.current.length >= 12) {
+            const median = (values: number[]) => {
+              const sorted = [...values].sort((a, b) => a - b);
+              return sorted[Math.floor(sorted.length / 2)];
+            };
+            neutralRef.current = {
+              x: median(neutralSamplesRef.current.map((sample) => sample.x)),
+              y: median(neutralSamplesRef.current.map((sample) => sample.y)),
+            };
+            setGazeStatus('Controle pronto. Desvie o olhar em uma direção e volte ao centro para outro movimento.');
+            setControlDirection('Centro');
+          }
           return;
         }
 
-        if (activeTargetRef.current !== targetId) {
-          activeTargetRef.current = targetId;
-          activeTargetElementRef.current = target;
-          activatedTargetRef.current = null;
-          targetStartedAtRef.current = performance.now();
+        const dx = point.x - neutralRef.current.x;
+        const dy = point.y - neutralRef.current.y;
+        const threshold = 0.075;
+        let direction: 'left' | 'right' | 'up' | 'down' | null = null;
+        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > threshold) {
+          // A imagem da webcam é espelhada na prévia, por isso a direção horizontal é invertida.
+          direction = dx > 0 ? 'left' : 'right';
+        } else if (Math.abs(dy) > threshold) {
+          direction = dy > 0 ? 'down' : 'up';
         }
 
-        const elapsed = performance.now() - targetStartedAtRef.current;
-        const progress = Math.min(100, (elapsed / settings.dwellTimeMs) * 100);
-        setFocusedTargetId(targetId);
-        setGazeProgress(progress);
+        if (!direction) {
+          directionLatchedRef.current = false;
+          setControlDirection('Centro');
+        } else {
+          setControlDirection(direction === 'left' ? 'Esquerda' : direction === 'right' ? 'Direita' : direction === 'up' ? 'Cima' : 'Baixo');
+          if (!directionLatchedRef.current && now - lastMoveAtRef.current > 260) {
+            directionLatchedRef.current = true;
+            lastMoveAtRef.current = now;
+            moveFocus(direction);
+          }
+        }
 
-        if (progress >= 100 && activatedTargetRef.current !== targetId) {
-          activatedTargetRef.current = targetId;
-          target.click();
-          setGazeStatus('Tecla selecionada. Mantenha o olhar em outra tecla para continuar.');
+        // Conta apenas a transição de olho aberto para fechado. Um piscar isolado
+        // nunca seleciona; dois eventos dentro de 850 ms confirmam a tecla.
+        if (point.blink && !blinkWasClosedRef.current) {
+          blinkWasClosedRef.current = true;
+          if (now - blinkCooldownRef.current > 250) {
+            if (firstBlinkAtRef.current && now - firstBlinkAtRef.current <= 850) {
+              const selected = focusedElementRef.current;
+              if (selected?.isConnected) {
+                selected.click();
+                setBlinkHint('Tecla selecionada.');
+                blinkCooldownRef.current = now + 900;
+              }
+              firstBlinkAtRef.current = 0;
+            } else {
+              firstBlinkAtRef.current = now;
+              setBlinkHint('Primeiro piscar detectado. Pisque novamente para selecionar.');
+            }
+          }
+        } else if (!point.blink && blinkWasClosedRef.current) {
+          blinkWasClosedRef.current = false;
+        }
+
+        if (firstBlinkAtRef.current && now - firstBlinkAtRef.current > 850) {
+          firstBlinkAtRef.current = 0;
+          setBlinkHint('Tempo do duplo piscar expirou. Tente novamente.');
         }
       }, videoRef.current);
       setCameraOn(true);
-      setGazeStatus('Câmera ativa com estabilização. Olhe para uma tecla e mantenha o foco até a barra completar.');
+      setGazeStatus('Câmera ativa. Olhe para o centro por alguns instantes para iniciar o controle.');
     } catch (cause) {
       providerRef.current.stop();
       setCameraOn(false);
@@ -178,8 +246,11 @@ export function WriteScreen({ settings, onBack }: Props) {
       <div className="screen-footer">
         <AppButton variant="neutral" onClick={() => setText('')}>Limpar texto</AppButton>
       </div>
-      {cameraOn && cursor && <span className="write-gaze-cursor" style={{ left: cursor.x, top: cursor.y }} aria-hidden="true"><Crosshair size={28} /></span>}
-      {cameraOn && <p className="dwell-hint">O cursor usa filtragem para reduzir tremores e uma margem de tolerância nas bordas. Mantenha o olhar sobre uma tecla até a barra azul completar. Para selecionar outra, mova o olhar para fora da tecla atual e depois para a próxima.</p>}
+      {cameraOn && <div className="gaze-control-status" aria-live="polite">
+        <strong>Direção reconhecida: {controlDirection}</strong>
+        <span>{blinkHint}</span>
+        <small>Desvie o olhar para mover uma tecla. Volte ao centro antes de comandar novamente. Dois piscamentos selecionam.</small>
+      </div>}
     </main>
   );
 }
