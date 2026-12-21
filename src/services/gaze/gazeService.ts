@@ -143,7 +143,7 @@ export interface GazeCalibration {
   y: number[];
 }
 
-const CALIBRATION_STORAGE_KEY = 'voz-dos-olhos:gaze-calibration';
+const CALIBRATION_STORAGE_KEY = 'voz-dos-olhos:gaze-calibration:v2';
 
 export function saveGazeCalibration(calibration: GazeCalibration): void {
   localStorage.setItem(CALIBRATION_STORAGE_KEY, JSON.stringify(calibration));
@@ -163,4 +163,47 @@ export function loadGazeCalibration(): GazeCalibration | null {
 
 export function clearGazeCalibration(): void {
   localStorage.removeItem(CALIBRATION_STORAGE_KEY);
+}
+
+
+/**
+ * Suavizador adaptativo para reduzir tremores sem deixar o cursor excessivamente lento.
+ * Combina mediana curta (remove picos) e EMA adaptativa (responde mais rápido a movimentos amplos).
+ */
+export class GazeSmoother {
+  private history: Array<{ x: number; y: number }> = [];
+  private filtered: { x: number; y: number } | null = null;
+
+  reset(): void {
+    this.history = [];
+    this.filtered = null;
+  }
+
+  filter(point: { x: number; y: number }): { x: number; y: number } {
+    this.history.push(point);
+    if (this.history.length > 5) this.history.shift();
+
+    const median = (values: number[]) => {
+      const sorted = [...values].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)];
+    };
+    const stable = {
+      x: median(this.history.map((item) => item.x)),
+      y: median(this.history.map((item) => item.y)),
+    };
+
+    if (!this.filtered) {
+      this.filtered = stable;
+      return stable;
+    }
+
+    const distance = Math.hypot(stable.x - this.filtered.x, stable.y - this.filtered.y);
+    // Resposta lenta para tremores pequenos e mais rápida para mudanças intencionais.
+    const alpha = distance > 0.12 ? 0.62 : distance > 0.055 ? 0.38 : 0.20;
+    this.filtered = {
+      x: this.filtered.x + alpha * (stable.x - this.filtered.x),
+      y: this.filtered.y + alpha * (stable.y - this.filtered.y),
+    };
+    return this.filtered;
+  }
 }

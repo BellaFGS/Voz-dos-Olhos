@@ -2,7 +2,7 @@
 
 Aplicação web de comunicação assistiva pensada para pessoas com limitações motoras e de fala. A proposta é permitir a composição e reprodução de mensagens por meio de uma interface simples, com letras grandes, frases rápidas e uma camada experimental de estimativa do olhar pela webcam.
 
-> **Estado do projeto:** MVP de interface com protótipo experimental de detecção facial/ocular via webcam e calibração de cinco pontos. A estimativa ainda não aciona os controles da aplicação e não deve ser considerada rastreamento ocular clínico ou confiável para uso assistivo sem validação.
+> **Estado do projeto:** MVP de interface com protótipo experimental de detecção facial/ocular via webcam e calibração experimental de nove pontos, filtragem de coordenadas e seleção por permanência no teclado. A estimativa não equivale a rastreamento ocular dedicado e precisa ser validada individualmente antes de qualquer uso assistivo.
 
 ## Objetivos
 
@@ -35,9 +35,12 @@ Aplicação web de comunicação assistiva pensada para pessoas com limitações
 ### Teste de olhar (experimental)
 - Solicita permissão para a webcam do notebook.
 - Usa MediaPipe Face Landmarker para localizar landmarks faciais e da íris.
-- Executa calibração com cinco pontos e exibe um cursor estimado na área de teste.
-- Não grava nem envia o vídeo para um servidor; o modelo e o runtime são carregados de CDNs na primeira utilização.
-- A estimativa ainda não está conectada à seleção por permanência nem ao teclado/frases.
+- Executa calibração com nove pontos e utiliza a mediana de até 24 leituras recentes por alvo.
+- Exibe um cursor estimado na área de teste.
+- No teclado, combina filtro de mediana e suavização adaptativa para reduzir tremores, além de uma margem espacial para evitar trocas involuntárias entre teclas vizinhas.
+- A seleção é feita por permanência, respeitando o tempo configurado.
+- O vídeo é processado no navegador e não é gravado nem enviado a um servidor; o modelo e o runtime são carregados de CDNs na primeira utilização.
+- A webcam fornece apenas uma estimativa. Iluminação, posição da câmera, postura, fadiga e características individuais podem afetar muito a precisão.
 
 ### Configurações
 - Nome e data de nascimento.
@@ -175,8 +178,10 @@ As preferências e frases são salvas no `LocalStorage` do navegador. Nesta vers
 - [x] Pipeline CI e publicação GitHub Pages.
 - [ ] Proteção/entrada dedicada para modo cuidador.
 - [x] Protótipo de detecção facial/ocular e calibração experimental por webcam.
-- [ ] Melhorar a robustez da estimativa e medir erro de calibração.
-- [ ] Seleção por permanência conectada às coordenadas do olhar.
+- [x] Primeira etapa de estabilização do cursor com filtro de mediana e suavização adaptativa.
+- [x] Calibração de nove pontos com agregação robusta de amostras.
+- [x] Seleção por permanência conectada às coordenadas do olhar.
+- [ ] Medir erro de calibração por região e permitir ajuste fino individual dos alvos.
 - [ ] Testes de usabilidade e ajustes com a pessoa usuária.
 - [ ] Estratégia de backup e recuperação das frases.
 
@@ -187,7 +192,7 @@ Defina a licença do projeto antes de distribuir ou aceitar contribuições exte
 
 ## Controle do teclado pelo olhar
 
-1. Abra **Testar detecção ocular** e conclua a calibração de cinco pontos. A calibração é salva neste navegador.
+1. Abra **Testar detecção ocular** e conclua a calibração de nove pontos. A calibração é salva neste navegador.
 2. Entre em **Escrever** e selecione **Ativar olhar**.
 3. Posicione o olhar sobre uma tecla. Uma borda de foco e uma barra de progresso indicam o tempo de permanência.
 4. Ao completar o tempo configurado, a tecla é acionada uma vez. Para acionar outra tecla, desvie o olhar da tecla atual e depois olhe para a próxima.
