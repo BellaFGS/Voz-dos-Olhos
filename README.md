@@ -1,8 +1,8 @@
 # Voz dos Olhos
 
-Aplicação web de comunicação assistiva pensada para pessoas com limitações motoras e de fala. A proposta é permitir a composição e reprodução de mensagens por meio de uma interface simples, com letras grandes, frases rápidas e futura seleção pelo olhar.
+Aplicação web de comunicação assistiva pensada para pessoas com limitações motoras e de fala. A proposta é permitir a composição e reprodução de mensagens por meio de uma interface simples, com letras grandes, frases rápidas e uma camada experimental de estimativa do olhar pela webcam.
 
-> **Estado do projeto:** MVP de interface. A seleção por clique/mouse está implementada para validar a experiência. O rastreamento ocular real ainda não está integrado e não deve ser considerado disponível nesta versão.
+> **Estado do projeto:** MVP de interface com protótipo experimental de detecção facial/ocular via webcam e calibração de cinco pontos. A estimativa ainda não aciona os controles da aplicação e não deve ser considerada rastreamento ocular clínico ou confiável para uso assistivo sem validação.
 
 ## Objetivos
 
@@ -12,7 +12,7 @@ Aplicação web de comunicação assistiva pensada para pessoas com limitações
 - Reproduzir mensagens usando síntese de voz em português brasileiro.
 - Disponibilizar frases rápidas cadastradas pelo cuidador.
 - Permitir configurar preferências sem expor controles complexos à pessoa usuária.
-- Preparar uma arquitetura desacoplada para integração futura de rastreamento ocular.
+- Permitir testar a câmera, detectar landmarks faciais/íris e estimar uma posição aproximada do olhar após calibração.
 
 ## Funcionalidades do MVP
 
@@ -32,6 +32,13 @@ Aplicação web de comunicação assistiva pensada para pessoas com limitações
 - Seleção de uma frase reproduz sua mensagem imediatamente.
 - Frases podem ser adicionadas e removidas nas configurações.
 
+### Teste de olhar (experimental)
+- Solicita permissão para a webcam do notebook.
+- Usa MediaPipe Face Landmarker para localizar landmarks faciais e da íris.
+- Executa calibração com cinco pontos e exibe um cursor estimado na área de teste.
+- Não grava nem envia o vídeo para um servidor; o modelo e o runtime são carregados de CDNs na primeira utilização.
+- A estimativa ainda não está conectada à seleção por permanência nem ao teclado/frases.
+
 ### Configurações
 - Nome e data de nascimento.
 - Tempo de permanência pretendido para seleção.
@@ -43,6 +50,7 @@ Aplicação web de comunicação assistiva pensada para pessoas com limitações
 ## Tecnologias
 
 - React 18
+- MediaPipe Tasks Vision (Face Landmarker)
 - TypeScript
 - Vite
 - CSS
@@ -55,14 +63,14 @@ Aplicação web de comunicação assistiva pensada para pessoas com limitações
 ## Requisitos
 
 - Node.js 20 ou superior.
-- npm 10 ou compatível.
+- pnpm 12.4.2 (gerenciador adotado pelo projeto).
 - Navegador moderno. A disponibilidade de vozes e da Web Speech API varia conforme navegador e sistema operacional.
 
 ## Executar localmente
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
 A aplicação será disponibilizada no endereço indicado pelo Vite, normalmente `http://localhost:5173`.
@@ -70,9 +78,9 @@ A aplicação será disponibilizada no endereço indicado pelo Vite, normalmente
 ## Verificações
 
 ```bash
-npm run lint
-npm run test
-npm run build
+pnpm run lint
+pnpm run test
+pnpm run build
 ```
 
 ## Estrutura de pastas
@@ -101,14 +109,14 @@ Os workflows ficam em `.github/workflows`.
 
 ### CI (`ci.yml`)
 Executado em Pull Requests e pushes para `main`:
-1. Instala dependências com `npm install`.
+1. Instala dependências com `pnpm install --frozen-lockfile`.
 2. Executa ESLint.
 3. Executa testes.
 4. Gera build de produção.
 
 ### CD (`deploy.yml`)
 Executado em pushes para `main` ou manualmente:
-1. Instala dependências.
+1. Instala dependências com pnpm.
 2. Gera o build.
 3. Publica o diretório `dist` no GitHub Pages.
 
@@ -124,11 +132,9 @@ O `base` do Vite já considera o nome de repositório `voz-dos-olhos`. Se o repo
 ## Arquitetura e decisões
 
 ### Rastreamento ocular
-A camada `services/gaze` define um contrato (`GazeProvider`) para que uma implementação concreta possa ser integrada sem acoplar a câmera aos componentes React.
+A camada `services/gaze` define o contrato `GazeProvider` e a implementação `MediaPipeGazeProvider`. A tela `features/eye-tracking` solicita acesso à webcam, executa o Face Landmarker e calibra uma transformação aproximada entre posição relativa da íris e coordenadas da área de teste. A interface React não acessa diretamente a câmera ou o MediaPipe.
 
-A versão atual inclui `UnavailableGazeProvider`, que deixa explícito que o recurso ainda não está disponível. O hook `useDwellSelection` contém uma base de seleção por permanência, mas ainda não recebe coordenadas de um rastreador real.
-
-A futura integração deverá contemplar:
+A evolução deverá contemplar:
 - Permissão explícita para uso da câmera.
 - Calibração individual.
 - Estimativa de posição e confiança do olhar.
@@ -168,7 +174,8 @@ As preferências e frases são salvas no `LocalStorage` do navegador. Nesta vers
 - [x] Síntese de voz.
 - [x] Pipeline CI e publicação GitHub Pages.
 - [ ] Proteção/entrada dedicada para modo cuidador.
-- [ ] Calibração e integração real de rastreamento ocular.
+- [x] Protótipo de detecção facial/ocular e calibração experimental por webcam.
+- [ ] Melhorar a robustez da estimativa e medir erro de calibração.
 - [ ] Seleção por permanência conectada às coordenadas do olhar.
 - [ ] Testes de usabilidade e ajustes com a pessoa usuária.
 - [ ] Estratégia de backup e recuperação das frases.
@@ -176,3 +183,14 @@ As preferências e frases são salvas no `LocalStorage` do navegador. Nesta vers
 ## Licença
 
 Defina a licença do projeto antes de distribuir ou aceitar contribuições externas.
+
+
+## Controle do teclado pelo olhar
+
+1. Abra **Testar detecção ocular** e conclua a calibração de cinco pontos. A calibração é salva neste navegador.
+2. Entre em **Escrever** e selecione **Ativar olhar**.
+3. Posicione o olhar sobre uma tecla. Uma borda de foco e uma barra de progresso indicam o tempo de permanência.
+4. Ao completar o tempo configurado, a tecla é acionada uma vez. Para acionar outra tecla, desvie o olhar da tecla atual e depois olhe para a próxima.
+5. A tecla **Finalizar** reproduz a mensagem com a síntese de voz configurada.
+
+O mapeamento usa a calibração salva e projeta a estimativa sobre a área do teclado. A seleção por permanência respeita o tempo configurado em Preferências de comunicação. A webcam continua sendo uma estimativa experimental, não um rastreador ocular clínico.

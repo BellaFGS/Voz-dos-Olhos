@@ -1,37 +1,21 @@
 # CI/CD
 
-## Integração contínua
+## CI
 
-Workflow: `.github/workflows/ci.yml`
+O workflow `ci.yml` é executado em Pull Requests e pushes para `main`:
 
-Disparadores:
-- Pull Request direcionado a `main`.
-- Push para `main`.
+1. Configura pnpm 12.4.2 e Node.js 22.
+2. Instala dependências com `pnpm install --frozen-lockfile`.
+3. Executa ESLint, testes Vitest e build TypeScript/Vite.
 
-Etapas:
-- Checkout do código.
-- Configuração do Node.js 20.
-- Instalação de dependências via `npm install`.
-- Lint.
-- Testes.
-- Build.
+## CD
 
-## Entrega contínua
+O workflow `deploy.yml` executa em pushes para `main` ou manualmente. Ele instala as dependências com pnpm, gera `dist` e publica no GitHub Pages.
 
-Workflow: `.github/workflows/deploy.yml`
+## Atualizar dependências
 
-Disparadores:
-- Push para `main`.
-- Execução manual (`workflow_dispatch`).
+Após adicionar ou remover dependências, execute `pnpm install` localmente e envie o `pnpm-lock.yaml` atualizado ao repositório. O CI usa `--frozen-lockfile` para garantir que o lockfile versionado corresponde ao `package.json`.
 
-O build é enviado como artefato do GitHub Pages e publicado com as actions oficiais de Pages.
+## GitHub Pages
 
-## Configuração necessária
-
-No repositório GitHub, acesse **Settings → Pages → Build and deployment** e escolha **GitHub Actions**.
-
-O projeto pressupõe um repositório chamado `voz-dos-olhos`. Se o nome for diferente, ajuste `base` em `vite.config.ts`.
-
-## Observação
-
-Os workflows usam `npm ci`, portanto o repositório precisa conter `package-lock.json`. Gere-o localmente com `npm install` e envie-o junto com o projeto antes do primeiro push.
+Em **Settings → Pages**, selecione **GitHub Actions** como fonte de publicação. O `base` do Vite considera o repositório `voz-dos-olhos`; ajuste `vite.config.ts` se o nome for diferente.

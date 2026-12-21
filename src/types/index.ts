@@ -1,4 +1,4 @@
-export type Screen = 'home' | 'write' | 'phrases' | 'settings';
+export type Screen = 'home' | 'write' | 'phrases' | 'settings' | 'eye-tracking';
 
 export interface Phrase {
   id: string;

@@ -30,3 +30,21 @@ A aplicação deverá:
 7. Oferecer alternativa quando a confiança do rastreamento estiver baixa.
 
 A câmera não deve gravar ou transmitir imagens por padrão.
+
+
+## Teste de olhar (experimental)
+
+- Acesso à webcam por `getUserMedia` após ação explícita da pessoa.
+- Detecção de landmarks com MediaPipe Face Landmarker.
+- Extração da posição relativa das íris.
+- Calibração de cinco pontos com ajuste afim e cursor estimado.
+- Encerramento da câmera e liberação das tracks ao sair da tela.
+
+A funcionalidade serve para experimentação técnica. Não seleciona elementos da interface e não deve ser usada como único meio de comunicação.
+
+
+## Controle ocular do teclado
+
+Após a calibração na tela **Testar detecção ocular**, o usuário pode ativar a câmera diretamente na tela **Escrever**. A posição estimada do olhar é projetada sobre a região do teclado virtual. O botão sob o olhar recebe destaque visual e uma barra indica o progresso do tempo de permanência. Ao atingir o tempo definido nas configurações, a tecla é acionada uma única vez; é necessário afastar o olhar antes de selecionar outra tecla.
+
+A calibração é armazenada no `localStorage` do navegador. Se os dados forem apagados, se o dispositivo/câmera mudar ou se a posição do notebook mudar significativamente, faça a calibração novamente.

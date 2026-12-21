@@ -23,8 +23,8 @@ Configurações
  └── Hook de configurações
       └── Serviço de armazenamento local
 
-Futura entrada ocular
- └── GazeProvider
+Entrada ocular experimental
+ └── MediaPipeGazeProvider
       └── Coordenadas + confiança
            └── Seleção por permanência
 ```
@@ -38,4 +38,9 @@ Futura entrada ocular
 
 ## Evolução do rastreamento ocular
 
-A implementação concreta deverá respeitar o contrato `GazeProvider`. Componentes visuais não devem acessar diretamente câmera, MediaPipe ou APIs de visão computacional. Isso permitirá trocar a implementação sem alterar as telas.
+A implementação `MediaPipeGazeProvider` respeita o contrato `GazeProvider`. A tela `EyeTrackingScreen` gerencia a calibração e apresenta a estimativa; o serviço mantém o acesso à câmera e ao Face Landmarker. Componentes de escrita e frases ainda não consomem as coordenadas do olhar. A estimativa por webcam é experimental e depende de validação individual.
+
+
+### Fluxo de seleção ocular no teclado
+
+`MediaPipeGazeProvider` produz características normalizadas dos olhos. `projectGaze` aplica a calibração persistida por `saveGazeCalibration` / `loadGazeCalibration`. A tela de escrita projeta o ponto estimado sobre a área do teclado, identifica o botão sob esse ponto com `elementFromPoint` e executa a seleção por permanência usando `AppSettings.dwellTimeMs`. O serviço de câmera permanece independente dos componentes visuais.

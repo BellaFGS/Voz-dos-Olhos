@@ -87,3 +87,51 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 4px s
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+/* Experimental webcam / gaze calibration screen */
+.eye-screen { max-width: 980px; }
+.eye-panel, .eye-calibration, .eye-notes { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 20px; display: grid; gap: 14px; }
+.eye-panel p, .eye-calibration p { margin: 0; color: #566273; line-height: 1.5; }
+.eye-camera-status { display: flex; align-items: center; gap: 10px; }
+.status-dot { width: 12px; height: 12px; border-radius: 50%; background: #aab3bf; }
+.status-dot.is-on { background: #16845b; box-shadow: 0 0 0 5px #16845b20; }
+.eye-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.eye-error { color: #a12b2b !important; font-weight: 700; }
+.eye-video-wrap { display: none; width: min(100%, 560px); margin: 0 auto; overflow: hidden; border-radius: 16px; background: #111827; aspect-ratio: 16 / 9; }
+.eye-video-wrap.is-visible { display: block; }
+.eye-video-wrap.is-hidden { display: none; }
+.eye-video { width: 100%; height: 100%; display: block; object-fit: cover; transform: scaleX(-1); }
+.eye-calibration h2, .eye-notes h2 { margin: 0; font-size: 1.2rem; }
+.calibration-board { position: relative; width: 100%; min-height: 360px; border: 2px dashed #b9c5d4; border-radius: 14px; background: #f7f9fc; overflow: hidden; }
+.calibration-target, .gaze-cursor { position: absolute; width: 28px; height: 28px; border-radius: 50%; transform: translate(-50%, -50%); }
+.calibration-target { background: #245fce; border: 5px solid #dbe8ff; box-shadow: 0 0 0 3px #245fce; }
+.gaze-cursor { background: #16845b; border: 4px solid #d8f5e8; box-shadow: 0 0 0 3px #16845b; transition: left 80ms linear, top 80ms linear; }
+.board-hint { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; color: #647184; text-align: center; }
+.calibration-complete { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; color: #16734f; font-weight: 700; }
+.calibration-complete button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: #edf5ff; color: #245fce; border-radius: 8px; padding: 9px 12px; }
+.eye-notes ol { margin: 0; padding-left: 24px; display: grid; gap: 8px; line-height: 1.5; }
+.eye-notes p { margin: 0; color: #566273; line-height: 1.5; }
+.eye-test-link { margin-top: 4px; }
+@media (max-width: 560px) { .eye-panel, .eye-calibration, .eye-notes { padding: 15px; } .calibration-board { min-height: 280px; } }
+
+/* Eye-gaze keyboard interaction */
+.gaze-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+.gaze-toolbar-copy { display: grid; gap: 4px; min-width: 0; }
+.gaze-toolbar-copy strong { font-size: 1rem; }
+.gaze-toolbar-copy span { color: #5c6877; font-size: .9rem; line-height: 1.35; }
+.gaze-toolbar .app-button { min-height: 48px; padding: 10px 15px; font-size: 1rem; flex-shrink: 0; }
+.gaze-error { color: #a12b2b; background: #fff0f0; border-radius: 10px; padding: 12px 14px; margin: 8px 0; line-height: 1.45; }
+.gaze-video-preview { display: none; }
+.gaze-video-preview.is-visible { display: block; width: 150px; height: 84px; object-fit: cover; transform: scaleX(-1); border-radius: 10px; background: #111827; align-self: flex-end; }
+.keyboard-gaze-region { position: relative; }
+.key { position: relative; overflow: hidden; }
+.key.is-gaze-focused { outline: 4px solid #245fce; outline-offset: 2px; background: #edf4ff; z-index: 1; }
+.key--finish.is-gaze-focused { background: #116b49; }
+.gaze-progress { position: absolute; z-index: 2; left: 0; bottom: 0; height: 7px; max-width: 100%; background: #2d75ed; pointer-events: none; }
+.key--finish .gaze-progress { background: #fff; }
+.write-gaze-cursor { position: fixed; z-index: 20; width: 30px; height: 30px; display: grid; place-items: center; color: #145ac4; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 1px 2px #fff); }
+.dwell-hint { margin: 10px 0 0; text-align: center; color: #536174; font-size: .95rem; line-height: 1.4; }
+@media (max-width: 620px) {
+  .gaze-toolbar { align-items: stretch; flex-direction: column; }
+  .gaze-toolbar .app-button { width: 100%; }
+  .gaze-video-preview.is-visible { align-self: center; }
+}
