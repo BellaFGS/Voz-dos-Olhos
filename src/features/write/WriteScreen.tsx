@@ -4,7 +4,7 @@ import { Header } from '../../components/Header';
 import { AppButton } from '../../components/AppButton';
 import { Keyboard } from './Keyboard';
 import { speak } from '../../services/speech/speechService';
-import { loadGazeCalibration, MediaPipeGazeProvider, projectGaze } from '../../services/gaze/gazeService';
+import { GazeSmoother, loadGazeCalibration, MediaPipeGazeProvider, projectGaze } from '../../services/gaze/gazeService';
 import type { AppSettings } from '../../types';
 import { getWordSuggestions, normalizeText } from '../../utils/text';
 
@@ -26,6 +26,8 @@ export function WriteScreen({ settings, onBack }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const keyboardRef = useRef<HTMLDivElement>(null);
   const providerRef = useRef(new MediaPipeGazeProvider());
+  const smootherRef = useRef(new GazeSmoother());
+  const activeTargetElementRef = useRef<HTMLElement | null>(null);
   const activeTargetRef = useRef<string | null>(null);
   const targetStartedAtRef = useRef(0);
   const activatedTargetRef = useRef<string | null>(null);
@@ -58,7 +60,9 @@ export function WriteScreen({ settings, onBack }: Props) {
     setGazeProgress(0);
     setCursor(null);
     activeTargetRef.current = null;
+    activeTargetElementRef.current = null;
     activatedTargetRef.current = null;
+    smootherRef.current.reset();
   };
 
   const startGaze = async () => {
@@ -72,8 +76,10 @@ export function WriteScreen({ settings, onBack }: Props) {
 
     try {
       setGazeStatus('Iniciando câmera e detecção...');
+      smootherRef.current.reset();
       await providerRef.current.start((point) => {
-        const projected = projectGaze({ x: point.x, y: point.y }, calibration);
+        const filtered = smootherRef.current.filter({ x: point.x, y: point.y });
+        const projected = projectGaze(filtered, calibration);
         const keyboardBounds = keyboardRef.current?.getBoundingClientRect();
         if (!keyboardBounds) return;
 
@@ -83,11 +89,22 @@ export function WriteScreen({ settings, onBack }: Props) {
         const screenY = keyboardBounds.top + projected.y * keyboardBounds.height;
         setCursor({ x: screenX, y: screenY });
         const element = document.elementFromPoint(screenX, screenY);
-        const target = element?.closest<HTMLElement>('[data-gaze-selectable="true"]');
+        let target = element?.closest<HTMLElement>('[data-gaze-selectable="true"]') ?? null;
+
+        // Histerese espacial: não troca de tecla por oscilações mínimas na borda.
+        const previous = activeTargetElementRef.current;
+        if (previous && previous.isConnected && target !== previous) {
+          const rect = previous.getBoundingClientRect();
+          const margin = 14;
+          const remainsNearPrevious = screenX >= rect.left - margin && screenX <= rect.right + margin
+            && screenY >= rect.top - margin && screenY <= rect.bottom + margin;
+          if (remainsNearPrevious) target = previous;
+        }
         const targetId = target?.dataset.gazeId ?? null;
 
         if (!target || !targetId) {
           activeTargetRef.current = null;
+          activeTargetElementRef.current = null;
           activatedTargetRef.current = null;
           targetStartedAtRef.current = 0;
           setFocusedTargetId(null);
@@ -97,6 +114,7 @@ export function WriteScreen({ settings, onBack }: Props) {
 
         if (activeTargetRef.current !== targetId) {
           activeTargetRef.current = targetId;
+          activeTargetElementRef.current = target;
           activatedTargetRef.current = null;
           targetStartedAtRef.current = performance.now();
         }
@@ -113,7 +131,7 @@ export function WriteScreen({ settings, onBack }: Props) {
         }
       }, videoRef.current);
       setCameraOn(true);
-      setGazeStatus('Câmera ativa. Olhe para uma tecla e mantenha o olhar até a barra completar.');
+      setGazeStatus('Câmera ativa com estabilização. Olhe para uma tecla e mantenha o foco até a barra completar.');
     } catch (cause) {
       providerRef.current.stop();
       setCameraOn(false);
@@ -161,7 +179,7 @@ export function WriteScreen({ settings, onBack }: Props) {
         <AppButton variant="neutral" onClick={() => setText('')}>Limpar texto</AppButton>
       </div>
       {cameraOn && cursor && <span className="write-gaze-cursor" style={{ left: cursor.x, top: cursor.y }} aria-hidden="true"><Crosshair size={28} /></span>}
-      {cameraOn && <p className="dwell-hint">Mantenha o olhar sobre uma tecla até a barra azul completar. Para selecionar outra, mova o olhar para fora da tecla atual e depois para a próxima.</p>}
+      {cameraOn && <p className="dwell-hint">O cursor usa filtragem para reduzir tremores e uma margem de tolerância nas bordas. Mantenha o olhar sobre uma tecla até a barra azul completar. Para selecionar outra, mova o olhar para fora da tecla atual e depois para a próxima.</p>}
     </main>
   );
 }
